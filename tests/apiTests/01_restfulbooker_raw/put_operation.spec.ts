@@ -1,12 +1,15 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
-import { logger } from '../../../src/utils/logger';
+import { test, expect } from '@playwright/test';
+import { APIHelper } from '../../../src/utils/APIHelper';
+import { getRequiredEnv } from '../../../src/utils/env';
+import { RESTFUL_BOOKER_ENDPOINTS } from '../../../src/api/restful-booker-endpoints';
+import type {
+    AuthRequest,
+    AuthResponse,
+    Booking,
+    CreateBookingResponse,
+} from '../../../src/api/restful-booker-types';
 
-const baseURL = process.env.API_BASE_URL || 'https://restful-booker.herokuapp.com';
-const headers = {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-};
-const payload = {
+const bookingPayload: Booking = {
     firstname: 'Pramod',
     lastname: 'Dutta',
     totalprice: 111,
@@ -18,136 +21,98 @@ const payload = {
     additionalneeds: 'Breakfast',
 };
 
-async function createBooking(request: APIRequestContext): Promise<number> {
-    const url = new URL('/booking', baseURL).toString();
-    logger.info(`[API] POST ${url}`);
-    const response = await request.post(url, {
-        headers,
-        data: payload,
-    });
-    const responseBody = await response.text();
-    logger.info(`[API] Response status: ${response.status()}`);
-    logger.info(`[API] Response body: ${responseBody}`);
-    expect(response.status()).toBe(200);
+async function createBooking(api: APIHelper): Promise<number> {
+    const response = await api.post<CreateBookingResponse, Booking>(
+        RESTFUL_BOOKER_ENDPOINTS.bookings,
+        bookingPayload,
+    );
 
-    const data: { bookingid: number } = JSON.parse(responseBody);
-    expect(data.bookingid).toBeTruthy();
-    return data.bookingid;
+    expect(response.status).toBe(200);
+    expect(response.body?.bookingid).toBeTruthy();
+    return response.body!.bookingid;
+}
+
+async function createAuthToken(api: APIHelper): Promise<string> {
+    const credentials: AuthRequest = {
+        username: getRequiredEnv('BOOKER_USERNAME'),
+        password: getRequiredEnv('BOOKER_PASSWORD'),
+    };
+    const response = await api.post<AuthResponse, AuthRequest>(
+        RESTFUL_BOOKER_ENDPOINTS.auth,
+        credentials,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body?.token).toBeTruthy();
+    return response.body!.token;
 }
 
 test.describe('Restful Booker booking API', () => {
     test('TC#3 @p0 - PUT: Verify that updating an existing booking is working.', async ({ request }) => {
+        const api = new APIHelper(request);
         let token = '';
         let bookingId = 0;
 
         await test.step('Step 1 - Create auth token', async () => {
-            const url = new URL('/auth', baseURL).toString();
-            logger.info(`[API] POST ${url}`);
-            const response = await request.post(url, {
-                headers,
-                data: {
-                    username: process.env.RESTFUL_BOOKER_USERNAME || 'admin',
-                    password: process.env.RESTFUL_BOOKER_PASSWORD || 'password123',
-                },
-            });
-            logger.info(`[API] Response status: ${response.status()}`);
-            expect(response.status()).toBe(200);
-
-            const data: { token: string } = await response.json();
-            token = data.token;
-            expect(token).toBeTruthy();
-            logger.info('Created auth token for PUT booking flow');
+            token = await createAuthToken(api);
         });
 
         await test.step('Step 2 - Create booking to update', async () => {
-            const url = new URL('/booking', baseURL).toString();
-            logger.info(`[API] POST ${url}`);
-            logger.info(`[API] Request body: ${JSON.stringify(payload)}`);
-            const response = await request.post(url, {
-                headers,
-                data: payload,
-            });
-            const responseBody = await response.text();
-            logger.info(`[API] Response status: ${response.status()}`);
-            logger.info(`[API] Response body: ${responseBody}`);
-            expect(response.status()).toBe(200);
-
-            const data: { bookingid: number } = JSON.parse(responseBody);
-            bookingId = data.bookingid;
-            expect(bookingId).toBeTruthy();
-            logger.info(`Created booking id for update: ${bookingId}`);
+            bookingId = await createBooking(api);
         });
 
         await test.step('Step 3 - Update booking', async () => {
-            const url = new URL(`/booking/${bookingId}`, baseURL).toString();
-            logger.info(`[API] PUT ${url}`);
-            logger.info(`[API] Request body: ${JSON.stringify(payload)}`);
-            const response = await request.put(url, {
-                headers: {
-                    ...headers,
-                    Cookie: `token=${token}`,
+            const response = await api.put<Booking, Booking>(
+                RESTFUL_BOOKER_ENDPOINTS.booking(bookingId),
+                bookingPayload,
+                {
+                    headers: {
+                        Cookie: `token=${token}`,
+                    },
                 },
-                data: payload,
-            });
-            const responseBody = await response.text();
-            logger.info(`[API] Response status: ${response.status()}`);
-            logger.info(`[API] Response body: ${responseBody}`);
-            expect(response.status()).toBe(200);
+            );
 
-            const data = JSON.parse(responseBody);
-            expect(data.firstname).toBe(payload.firstname);
-            expect(data.lastname).toBe(payload.lastname);
-            expect(data.totalprice).toBe(payload.totalprice);
-            expect(data.depositpaid).toBe(payload.depositpaid);
-            expect(data.bookingdates.checkin).toBe(payload.bookingdates.checkin);
-            expect(data.bookingdates.checkout).toBe(payload.bookingdates.checkout);
-            expect(data.additionalneeds).toBe(payload.additionalneeds);
-            logger.info(`Updated booking id ${bookingId}: ${data.firstname} ${data.lastname}`);
+            expect(response.status).toBe(200);
+            expect(response.body).toMatchObject({ ...bookingPayload });
         });
     });
 
     test('TC#4 @p1 - PUT: Verify that an update without authentication is rejected.', async ({ request }) => {
+        const api = new APIHelper(request);
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
-            bookingId = await createBooking(request);
+            bookingId = await createBooking(api);
         });
 
         await test.step('Step 2 - Attempt update without authentication', async () => {
-            const url = new URL(`/booking/${bookingId}`, baseURL).toString();
-            logger.info(`[API] PUT ${url} without authentication`);
-            const response = await request.put(url, {
-                headers,
-                data: payload,
-            });
-            const responseBody = await response.text();
-            logger.info(`[API] Response status: ${response.status()}`);
-            logger.info(`[API] Response body: ${responseBody}`);
-            expect(response.status()).toBe(403);
+            const response = await api.put<unknown, Booking>(
+                RESTFUL_BOOKER_ENDPOINTS.booking(bookingId),
+                bookingPayload,
+            );
+            expect(response.status).toBe(403);
         });
     });
 
     test('TC#5 @p1 - PUT: Verify that an update with an invalid token is rejected.', async ({ request }) => {
+        const api = new APIHelper(request);
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
-            bookingId = await createBooking(request);
+            bookingId = await createBooking(api);
         });
 
         await test.step('Step 2 - Attempt update with an invalid token', async () => {
-            const url = new URL(`/booking/${bookingId}`, baseURL).toString();
-            logger.info(`[API] PUT ${url} with an invalid token`);
-            const response = await request.put(url, {
-                headers: {
-                    ...headers,
-                    Cookie: 'token=invalid-token',
+            const response = await api.put<unknown, Booking>(
+                RESTFUL_BOOKER_ENDPOINTS.booking(bookingId),
+                bookingPayload,
+                {
+                    headers: {
+                        Cookie: 'token=invalid-token',
+                    },
                 },
-                data: payload,
-            });
-            const responseBody = await response.text();
-            logger.info(`[API] Response status: ${response.status()}`);
-            logger.info(`[API] Response body: ${responseBody}`);
-            expect(response.status()).toBe(403);
+            );
+            expect(response.status).toBe(403);
         });
     });
 });

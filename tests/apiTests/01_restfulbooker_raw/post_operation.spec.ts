@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { logger } from '../../../src/utils/logger';
+import { APIHelper } from '../../../src/utils/APIHelper';
+import { RESTFUL_BOOKER_ENDPOINTS } from '../../../src/api/restful-booker-endpoints';
+import type { Booking, CreateBookingResponse } from '../../../src/api/restful-booker-types';
 
 test.describe('Restful Booker booking API', () => {
     test('TC#2 @p0 - POST: Verify that creating a booking is working.', async ({ request }) => {
-        const baseURL = process.env.API_BASE_URL || 'https://restful-booker.herokuapp.com';
-        const payload = {
+        const api = new APIHelper(request);
+        const payload: Booking = {
             firstname: 'Jim',
             lastname: 'Brown',
             totalprice: 111,
@@ -16,54 +18,27 @@ test.describe('Restful Booker booking API', () => {
             additionalneeds: 'Breakfast',
         };
 
-        const headers = {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        };
-
-        const url = new URL('/booking', baseURL).toString();
-
         await test.step('Step 1 - Create booking with POST /booking', async () => {
-            logger.info(`[API] POST ${url}`);
-            logger.info(`[API] Request body: ${JSON.stringify(payload)}`);
-            const response = await request.post(url, {
-                headers,
-                data: payload,
-            });
-            const responseBody = await response.text();
-            logger.info(`[API] Response status: ${response.status()}`);
-            logger.info(`[API] Response body: ${responseBody}`);
-            expect(response.status()).toBe(200);
-
-            const data = JSON.parse(responseBody);
-            expect(data.bookingid).toBeTruthy();
-            expect(data.booking.firstname).toBe(payload.firstname);
-            expect(data.booking.lastname).toBe(payload.lastname);
-            expect(data.booking.bookingdates.checkin).toBe(payload.bookingdates.checkin);
-            expect(data.booking.bookingdates.checkout).toBe(payload.bookingdates.checkout);
+            const response = await api.post<CreateBookingResponse, Booking>(
+                RESTFUL_BOOKER_ENDPOINTS.bookings,
+                payload,
+            );
+            expect(response.status).toBe(200);
+            expect(response.body?.bookingid).toBeTruthy();
+            expect(response.body?.booking).toMatchObject({ ...payload });
         });
     });
 
     test('TC#13 @p1 - POST: Verify that malformed JSON is rejected.', async ({ request }) => {
-        const baseURL = process.env.API_BASE_URL || 'https://restful-booker.herokuapp.com';
-        const url = new URL('/booking', baseURL).toString();
+        const api = new APIHelper(request);
         const malformedPayload = '{ invalid json';
-        const headers = {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        };
 
         await test.step('Step 1 - Send malformed JSON to POST /booking', async () => {
-            logger.info(`[API] POST ${url}`);
-            logger.info(`[API] Request body: ${malformedPayload}`);
-            const response = await request.post(url, {
-                headers,
-                data: malformedPayload,
-            });
-            const responseBody = await response.text();
-            logger.info(`[API] Response status: ${response.status()}`);
-            logger.info(`[API] Response body: ${responseBody}`);
-            expect(response.status()).toBe(400);
+            const response = await api.post<unknown, string>(
+                RESTFUL_BOOKER_ENDPOINTS.bookings,
+                malformedPayload,
+            );
+            expect(response.status).toBe(400);
         });
     });
 });
