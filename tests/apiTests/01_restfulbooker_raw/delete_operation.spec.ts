@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { APIHelper } from '../../../src/utils/APIHelper';
+import { ApiHelper } from '../../../src/utils/APIHelper';
 import type {
     AuthRequest,
     AuthResponse,
@@ -22,20 +22,21 @@ const bookingPayload: Booking = {
 };
 
 async function createBooking(request: APIRequestContext): Promise<number> {
-    const api = new APIHelper(request);
-    const response = await api.post<CreateBookingResponse, Booking>(
+    const api = new ApiHelper(request);
+    const response = await api.post(
         RESTFUL_BOOKER_ENDPOINTS.bookings,
         bookingPayload,
     );
 
-    expect(response.status).toBe(200);
-    expect(response.body?.bookingid).toBeTruthy();
-    return response.body!.bookingid;
+    expect(response.status()).toBe(200);
+    const responseBody = await api.parseJsonResponse<CreateBookingResponse>(response);
+    expect(responseBody.bookingid).toBeTruthy();
+    return responseBody.bookingid;
 }
 
 test.describe('Restful Booker booking API', () => {
     test('TC#7 @p0 - DELETE: Verify that an existing booking can be deleted.', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         let token = '';
         let bookingId = 0;
 
@@ -44,24 +45,24 @@ test.describe('Restful Booker booking API', () => {
                 username: getRequiredEnv('BOOKER_USERNAME'),
                 password: getRequiredEnv('BOOKER_PASSWORD'),
             };
-            const response = await api.post<AuthResponse, AuthRequest>(
+            const response = await api.post(
                 RESTFUL_BOOKER_ENDPOINTS.auth,
                 credentials,
             );
 
-            expect(response.status).toBe(200);
-            token = response.body?.token || '';
+            expect(response.status()).toBe(200);
+            token = (await api.parseJsonResponse<AuthResponse>(response)).token;
             expect(token).toBeTruthy();
         });
 
         await test.step('Step 2 - Create booking to delete', async () => {
-            const response = await api.post<CreateBookingResponse, Booking>(
+            const response = await api.post(
                 RESTFUL_BOOKER_ENDPOINTS.bookings,
                 bookingPayload,
             );
 
-            expect(response.status).toBe(200);
-            bookingId = response.body?.bookingid || 0;
+            expect(response.status()).toBe(200);
+            bookingId = (await api.parseJsonResponse<CreateBookingResponse>(response)).bookingid;
             expect(bookingId).toBeTruthy();
         });
 
@@ -72,18 +73,18 @@ test.describe('Restful Booker booking API', () => {
                 },
             });
 
-            expect(response.status).toBe(201);
+            expect(response.status()).toBe(201);
         });
 
         await test.step('Step 4 - Verify booking no longer exists', async () => {
-            const response = await api.get<Booking>(RESTFUL_BOOKER_ENDPOINTS.booking(bookingId));
+            const response = await api.get(RESTFUL_BOOKER_ENDPOINTS.booking(bookingId));
 
-            expect(response.status).toBe(404);
+            expect(response.status()).toBe(404);
         });
     });
 
     test('TC#14 @p1 - DELETE: Verify that deletion without authentication is rejected.', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
@@ -93,12 +94,12 @@ test.describe('Restful Booker booking API', () => {
         await test.step('Step 2 - Attempt DELETE without authentication', async () => {
             const response = await api.delete(RESTFUL_BOOKER_ENDPOINTS.booking(bookingId));
 
-            expect(response.status).toBe(403);
+            expect(response.status()).toBe(403);
         });
     });
 
     test('TC#15 @p1 - DELETE: Verify that deletion with an invalid token is rejected.', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
@@ -112,7 +113,7 @@ test.describe('Restful Booker booking API', () => {
                 },
             });
 
-            expect(response.status).toBe(403);
+            expect(response.status()).toBe(403);
         });
     });
 });

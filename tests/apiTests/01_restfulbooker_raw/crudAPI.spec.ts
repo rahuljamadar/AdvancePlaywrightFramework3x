@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { APIHelper } from '../../../src/utils/APIHelper';
+import { ApiHelper } from '../../../src/utils/APIHelper';
 import type {
     AuthRequest,
     AuthResponse,
@@ -26,8 +26,8 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
     };
 
     const createPayload: Booking = {
-        firstname: 'Pramod',
-        lastname: 'Dutta',
+        firstname: 'Rahul',
+        lastname: 'Jamadar',
         totalprice: 111,
         depositpaid: true,
         bookingdates: {
@@ -38,47 +38,50 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
     };
 
     test('Step 1 - Create authentication token', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         const credentials: AuthRequest = {
             username: getRequiredEnv('BOOKER_USERNAME'),
             password: getRequiredEnv('BOOKER_PASSWORD'),
         };
 
-        const response = await api.post<AuthResponse, AuthRequest>(
+        const response = await api.post(
             RESTFUL_BOOKER_ENDPOINTS.auth,
             credentials,
         );
 
-        expect(response.status).toBe(200);
-        expect(response.body?.token).toBeTruthy();
-        workflow.token = response.body!.token;
+        expect(response.status()).toBe(200);
+        const responseBody = await api.parseJsonResponse<AuthResponse>(response);
+        expect(responseBody.token).toBeTruthy();
+        workflow.token = responseBody.token;
     });
 
     test('Step 2 - Create booking', async ({ request }) => {
-        const api = new APIHelper(request);
-        const response = await api.post<CreateBookingResponse, Booking>(
+        const api = new ApiHelper(request);
+        const response = await api.post(
             RESTFUL_BOOKER_ENDPOINTS.bookings,
             createPayload,
         );
 
-        expect(response.status).toBe(200);
-        expect(response.body?.bookingid).toBeTruthy();
-        expect(response.body?.booking).toMatchObject({ ...createPayload });
-        workflow.bookingId = response.body!.bookingid;
+        expect(response.status()).toBe(200);
+        const responseBody = await api.parseJsonResponse<CreateBookingResponse>(response);
+        expect(responseBody.bookingid).toBeTruthy();
+        expect(responseBody.booking).toMatchObject({ ...createPayload });
+        workflow.bookingId = responseBody.bookingid;
     });
 
     test('Step 3 - Read booking', async ({ request }) => {
-        const api = new APIHelper(request);
-        const response = await api.get<Booking>(
+        const api = new ApiHelper(request);
+        const response = await api.get(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
         );
 
-        expect(response.status).toBe(200);
-        expect(response.body).toMatchObject({ ...createPayload });
+        expect(response.status()).toBe(200);
+        const responseBody = await api.parseJsonResponse<Booking>(response);
+        expect(responseBody).toMatchObject({ ...createPayload });
     });
 
     test('Step 4 - Update booking with PUT', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         const updatedPayload: Booking = {
             firstname: 'Updated',
             lastname: 'User',
@@ -91,7 +94,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
             additionalneeds: 'Dinner',
         };
 
-        const response = await api.put<Booking, Booking>(
+        const response = await api.put(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
             updatedPayload,
             {
@@ -101,18 +104,19 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
             },
         );
 
-        expect(response.status).toBe(200);
-        expect(response.body).toMatchObject({ ...updatedPayload });
+        expect(response.status()).toBe(200);
+        const responseBody = await api.parseJsonResponse<Booking>(response);
+        expect(responseBody).toMatchObject({ ...updatedPayload });
     });
 
     test('Step 5 - Partially update booking with PATCH', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         const patchPayload: PatchBookingPayload = {
             firstname: 'Patched',
             additionalneeds: 'Lunch',
         };
 
-        const response = await api.patch<Booking, typeof patchPayload>(
+        const response = await api.patch(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
             patchPayload,
             {
@@ -122,13 +126,14 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
             },
         );
 
-        expect(response.status).toBe(200);
-        expect(response.body?.firstname).toBe(patchPayload.firstname);
-        expect(response.body?.additionalneeds).toBe(patchPayload.additionalneeds);
+        expect(response.status()).toBe(200);
+        const responseBody = await api.parseJsonResponse<Booking>(response);
+        expect(responseBody.firstname).toBe(patchPayload.firstname);
+        expect(responseBody.additionalneeds).toBe(patchPayload.additionalneeds);
     });
 
     test('Step 6 - Delete booking', async ({ request }) => {
-        const api = new APIHelper(request);
+        const api = new ApiHelper(request);
         const response = await api.delete(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
             {
@@ -138,16 +143,15 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
             },
         );
 
-        expect(response.status).toBe(201);
+        expect(response.status()).toBe(201);
     });
 
     test('Step 7 - Verify deleted booking is not found', async ({ request }) => {
-        const api = new APIHelper(request);
-        const response = await api.get<Booking>(
+        const api = new ApiHelper(request);
+        const response = await api.get(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
         );
 
-        expect(response.status).toBe(404);
-        expect(response.body).toBeNull();
+        expect(response.status()).toBe(404);
     });
 });
