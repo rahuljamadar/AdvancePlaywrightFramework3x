@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../../src/fixtures/api.fixture';
 import { ApiHelper } from '../../../src/utils/APIHelper';
 import { getRequiredEnv } from '../../../src/utils/env';
 import { RESTFUL_BOOKER_ENDPOINTS } from '../../../src/api/restful-booker-endpoints';
@@ -50,8 +50,7 @@ async function createAuthToken(api: ApiHelper): Promise<string> {
 }
 
 test.describe('Restful Booker booking API', () => {
-    test('TC#3 @p0 - PUT: Verify that updating an existing booking is working.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#3 @p0 - PUT: Verify that updating an existing booking is working.', async ({ api }) => {
         let token = '';
         let bookingId = 0;
 
@@ -80,8 +79,7 @@ test.describe('Restful Booker booking API', () => {
         });
     });
 
-    test('TC#4 @p1 - PUT: Verify that an update without authentication is rejected.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#4 @p1 - PUT: Verify that an update without authentication is rejected.', async ({ api }) => {
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
@@ -97,8 +95,7 @@ test.describe('Restful Booker booking API', () => {
         });
     });
 
-    test('TC#5 @p1 - PUT: Verify that an update with an invalid token is rejected.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#5 @p1 - PUT: Verify that an update with an invalid token is rejected.', async ({ api }) => {
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {

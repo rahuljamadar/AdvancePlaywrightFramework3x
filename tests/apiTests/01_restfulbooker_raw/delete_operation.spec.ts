@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect } from '../../../src/fixtures/api.fixture';
 import { ApiHelper } from '../../../src/utils/APIHelper';
 import type {
     AuthRequest,
@@ -21,8 +21,7 @@ const bookingPayload: Booking = {
     additionalneeds: 'Breakfast',
 };
 
-async function createBooking(request: APIRequestContext): Promise<number> {
-    const api = new ApiHelper(request);
+async function createBooking(api: ApiHelper): Promise<number> {
     const response = await api.post(
         RESTFUL_BOOKER_ENDPOINTS.bookings,
         bookingPayload,
@@ -35,8 +34,7 @@ async function createBooking(request: APIRequestContext): Promise<number> {
 }
 
 test.describe('Restful Booker booking API', () => {
-    test('TC#7 @p0 - DELETE: Verify that an existing booking can be deleted.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#7 @p0 - DELETE: Verify that an existing booking can be deleted.', async ({ api }) => {
         let token = '';
         let bookingId = 0;
 
@@ -83,12 +81,11 @@ test.describe('Restful Booker booking API', () => {
         });
     });
 
-    test('TC#14 @p1 - DELETE: Verify that deletion without authentication is rejected.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#14 @p1 - DELETE: Verify that deletion without authentication is rejected.', async ({ api }) => {
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
-            bookingId = await createBooking(request);
+            bookingId = await createBooking(api);
         });
 
         await test.step('Step 2 - Attempt DELETE without authentication', async () => {
@@ -98,12 +95,11 @@ test.describe('Restful Booker booking API', () => {
         });
     });
 
-    test('TC#15 @p1 - DELETE: Verify that deletion with an invalid token is rejected.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#15 @p1 - DELETE: Verify that deletion with an invalid token is rejected.', async ({ api }) => {
         let bookingId = 0;
 
         await test.step('Step 1 - Create booking for the negative scenario', async () => {
-            bookingId = await createBooking(request);
+            bookingId = await createBooking(api);
         });
 
         await test.step('Step 2 - Attempt DELETE with an invalid token', async () => {

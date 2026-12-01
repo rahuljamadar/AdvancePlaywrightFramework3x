@@ -1,11 +1,9 @@
-import { test, expect } from '@playwright/test';
-import { ApiHelper } from '../../../src/utils/APIHelper';
+import { test, expect } from '../../../src/fixtures/api.fixture';
 import { RESTFUL_BOOKER_ENDPOINTS } from '../../../src/api/restful-booker-endpoints';
 import type { Booking, CreateBookingResponse } from '../../../src/api/restful-booker-types';
 
 test.describe('Restful Booker booking API', () => {
-    test('TC#2 @p0 - POST: Verify that creating a booking is working.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#2 @p0 - POST: Verify that creating a booking is working.', async ({ api }) => {
         const payload: Booking = {
             firstname: 'Jim',
             lastname: 'Brown',
@@ -30,8 +28,7 @@ test.describe('Restful Booker booking API', () => {
         });
     });
 
-    test('TC#13 @p1 - POST: Verify that malformed JSON is rejected.', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('TC#13 @p1 - POST: Verify that malformed JSON is rejected.', async ({ api }) => {
         const malformedPayload = '{ invalid json';
 
         await test.step('Step 1 - Send malformed JSON to POST /booking', async () => {

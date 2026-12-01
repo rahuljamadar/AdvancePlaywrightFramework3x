@@ -4,13 +4,17 @@
   "main": "index.js",
   "scripts": {
     "test": "playwright test",
-    "test:chromium": "playwright test --project=chromium"
+    "test:chromium": "playwright test --project=chromium",
+    "lint": "eslint ."
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "devDependencies": {
+    "@babel/core": "^7.29.16",
+    "@babel/eslint-parser": "^7.29.13",
+    "@babel/plugin-syntax-typescript": "^7.29.7",
     "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.5",
@@ -19,6 +23,8 @@
     "allure-playwright": "^3.14.0",
     "csv-parse": "^7.0.3",
     "dotenv": "^18.0.8",
+    "eslint": "^9.39.5",
+    "eslint-plugin-playwright": "^2.12.2",
     "jsonpath-plus": "^11.2.1",
     "typescript": "^7.0.2",
     "winston": "^3.19.0",

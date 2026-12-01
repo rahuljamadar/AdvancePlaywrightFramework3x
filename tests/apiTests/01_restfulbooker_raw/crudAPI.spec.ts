@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { ApiHelper } from '../../../src/utils/APIHelper';
+import { test, expect } from '../../../src/fixtures/api.fixture';
 import type {
     AuthRequest,
     AuthResponse,
@@ -37,8 +36,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         additionalneeds: 'Breakfast',
     };
 
-    test('Step 1 - Create authentication token', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 1 - Create authentication token', async ({ api }) => {
         const credentials: AuthRequest = {
             username: getRequiredEnv('BOOKER_USERNAME'),
             password: getRequiredEnv('BOOKER_PASSWORD'),
@@ -55,8 +53,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         workflow.token = responseBody.token;
     });
 
-    test('Step 2 - Create booking', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 2 - Create booking', async ({ api }) => {
         const response = await api.post(
             RESTFUL_BOOKER_ENDPOINTS.bookings,
             createPayload,
@@ -69,8 +66,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         workflow.bookingId = responseBody.bookingid;
     });
 
-    test('Step 3 - Read booking', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 3 - Read booking', async ({ api }) => {
         const response = await api.get(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
         );
@@ -80,8 +76,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         expect(responseBody).toMatchObject({ ...createPayload });
     });
 
-    test('Step 4 - Update booking with PUT', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 4 - Update booking with PUT', async ({ api }) => {
         const updatedPayload: Booking = {
             firstname: 'Updated',
             lastname: 'User',
@@ -109,8 +104,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         expect(responseBody).toMatchObject({ ...updatedPayload });
     });
 
-    test('Step 5 - Partially update booking with PATCH', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 5 - Partially update booking with PATCH', async ({ api }) => {
         const patchPayload: PatchBookingPayload = {
             firstname: 'Patched',
             additionalneeds: 'Lunch',
@@ -132,8 +126,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         expect(responseBody.additionalneeds).toBe(patchPayload.additionalneeds);
     });
 
-    test('Step 6 - Delete booking', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 6 - Delete booking', async ({ api }) => {
         const response = await api.delete(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
             {
@@ -146,8 +139,7 @@ test.describe.serial('Restful Booker CRUD API workflow', () => {
         expect(response.status()).toBe(201);
     });
 
-    test('Step 7 - Verify deleted booking is not found', async ({ request }) => {
-        const api = new ApiHelper(request);
+    test('Step 7 - Verify deleted booking is not found', async ({ api }) => {
         const response = await api.get(
             RESTFUL_BOOKER_ENDPOINTS.booking(workflow.bookingId),
         );
