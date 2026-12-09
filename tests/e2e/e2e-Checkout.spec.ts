@@ -2,6 +2,7 @@ import { type Locator } from '@playwright/test';
 import { test as base, expect } from '../../src/fixtures/page-objects.fixture';
 import loginData from '../../src/testdata/login.json';
 import inventoryData from '../../src/testdata/inventory.json';
+import { checkoutCustomer } from '../../src/utils/DataGenerator';
 
 type LoginFixtures = {
     validLogin: Locator;
@@ -66,6 +67,8 @@ test.describe('E2E checkout', () => {
         checkoutStepTwoPage,
         checkoutCompletePage,
     }) => {
+        const customer = await checkoutCustomer();
+
         for (const product of checkoutProducts) {
             await step(`Item Detail Page - Add ${product.name} to cart`, async () => {
                 await itemDetailPage.goto(product.slug);
@@ -98,7 +101,11 @@ test.describe('E2E checkout', () => {
 
         await step('Checkout Information Page - Fill shipping information', async () => {
             await expect(checkoutStepOnePage.title).toHaveText('Checkout: Your Information');
-            await checkoutStepOnePage.fillInformation('TTA', 'Tester', '560001');
+            await checkoutStepOnePage.fillInformation(
+                customer.firstName,
+                customer.lastName,
+                customer.postalCode,
+            );
         });
 
         await step('Navigation - Submit shipping information and open the Checkout Overview Page', async () => {

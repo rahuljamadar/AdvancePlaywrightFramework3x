@@ -86,6 +86,31 @@ Capture is configured in `playwright.config.ts`:
 
 On top of that, `src/fixtures/step-screenshot.fixture.ts` attaches a screenshot at the end of **every** `test.step`, so the report includes a walkthrough of each step. Specs import `test` from that fixture and call the `step` helper instead of `test.step`.
 
+## LLM gateway
+
+`src/AI/LLMGateway.ts` provides one JSON-generation interface for OpenAI, Anthropic
+Claude, Groq, OpenRouter, and DeepSeek. Configure `LLM_PROVIDER`, `LLM_MODEL`, and
+the matching provider API key in `.env` (see `.env.example`), then use it from
+TypeScript:
+
+```ts
+import { LLMGateway } from './AI/LLMGateway';
+
+const llm = LLMGateway.fromEnv();
+const result = await llm.generateJson<{ summary: string }>(
+  'Summarize the test run as JSON with a summary field.',
+);
+```
+
+`generateJson<T>()` returns the parsed JSON value and throws if the provider fails
+or its output is not valid JSON. API availability, model access, pricing, and free
+usage limits depend on each provider and account; a configured API key does not
+guarantee that a model is free.
+
+The checkout E2E journey uses this gateway to generate synthetic customer details,
+so it requires `LLM_PROVIDER`, `LLM_MODEL`, and the matching API key. For DeepSeek,
+set `LLM_PROVIDER=deepseek`, `LLM_MODEL=deepseek-chat`, and `DEEPSEEK_API_KEY`.
+
 ### Environment variables
 
 | Variable | Default | Purpose |
