@@ -1,44 +1,28 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import type { TestInfo } from '@playwright/test';
 import type { Booking } from '../api/restful-booker-types';
+import { dataGenerationAgent, type CheckoutCustomer } from '../AI/agents/dataGenerationAgent';
 import { LLMGateway } from '../AI/LLMGateway';
 
-export interface CheckoutCustomer {
-    firstName: string;
-    lastName: string;
-    postalCode: string;
-}
-
 export async function checkoutCustomer(
-    gateway: LLMGateway = LLMGateway.fromEnv(),
+    gateway?: LLMGateway,
+    testInfo?: TestInfo,
 ): Promise<CheckoutCustomer> {
-    const promptPath = path.resolve(__dirname, '../AI/prompts/checkout-customer.md');
-    const prompt = await readFile(promptPath, 'utf8');
-    const customer = await gateway.generateJson<unknown>(prompt);
+    const customer = await dataGenerationAgent.run({}, gateway);
 
-    if (
-        customer === null
-        || typeof customer !== 'object'
-        || !('firstName' in customer)
-        || typeof customer.firstName !== 'string'
-        || !customer.firstName.trim()
-        || !('lastName' in customer)
-        || typeof customer.lastName !== 'string'
-        || !customer.lastName.trim()
-        || !('postalCode' in customer)
-        || typeof customer.postalCode !== 'string'
-        || !/^\d{5,10}$/.test(customer.postalCode)
-    ) {
-        throw new Error(
-            'LLM-generated checkout customer must include firstName, lastName, and a 5-10 digit postalCode.',
-        );
-    }
-
-    return {
+    const validatedCustomer = {
         firstName: customer.firstName.trim(),
         lastName: customer.lastName.trim(),
         postalCode: customer.postalCode,
     };
+
+    if (testInfo) {
+        await testInfo.attach('ai-data', {
+            body: JSON.stringify(validatedCustomer, null, 2),
+            contentType: 'application/json',
+        });
+    }
+
+    return validatedCustomer;
 }
 
 export async function createBookingPayload(): Promise<Booking> {

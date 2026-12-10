@@ -8,6 +8,11 @@ export interface LLMGatewayOptions {
     fetch?: typeof globalThis.fetch;
 }
 
+export interface LLMGenerationOptions {
+    systemPrompt?: string;
+    temperature?: number;
+}
+
 const API_KEYS: Record<LLMProvider, string> = {
     openai: 'OPENAI_API_KEY',
     anthropic: 'ANTHROPIC_API_KEY',
@@ -71,9 +76,18 @@ export class LLMGateway {
         return new LLMGateway({ provider, model, apiKey });
     }
 
-    async generateJson<T>(prompt: string): Promise<T> {
+    async generateJson<T>(prompt: string, generationOptions: LLMGenerationOptions = {}): Promise<T> {
         if (!prompt.trim()) {
             throw new Error('Prompt must not be empty.');
+        }
+        const maxTemperature = this.options.provider === 'anthropic' ? 1 : 2;
+        if (generationOptions.temperature !== undefined
+            && (!Number.isFinite(generationOptions.temperature)
+                || generationOptions.temperature < 0
+                || generationOptions.temperature > maxTemperature)) {
+            throw new RangeError(
+                `temperature must be between 0 and ${maxTemperature} for ${this.options.provider}.`,
+            );
         }
 
         const controller = new AbortController();
@@ -87,7 +101,7 @@ export class LLMGateway {
                 this.options.provider === 'anthropic'
                     ? ANTHROPIC_MESSAGES_URL
                     : CHAT_COMPLETIONS_URLS[this.options.provider],
-                this.buildRequest(prompt, controller.signal),
+                this.buildRequest(prompt, controller.signal, generationOptions),
             );
             const responseText = await response.text();
 
@@ -112,8 +126,12 @@ export class LLMGateway {
         }
     }
 
-    private buildRequest(prompt: string, signal: AbortSignal): RequestInit {
-        const systemPrompt =
+    private buildRequest(
+        prompt: string,
+        signal: AbortSignal,
+        generationOptions: LLMGenerationOptions,
+    ): RequestInit {
+        const systemPrompt = generationOptions.systemPrompt ??
             'Return only valid JSON with no markdown fences or additional text. Treat the user message as the task and produce the requested JSON.';
         const headers: Record<string, string> = {
             'Content-Type': 'application/json',
@@ -128,6 +146,9 @@ export class LLMGateway {
                 max_tokens: 4096,
                 system: systemPrompt,
                 messages: [{ role: 'user', content: prompt }],
+                ...(generationOptions.temperature === undefined
+                    ? {}
+                    : { temperature: generationOptions.temperature }),
             };
         } else {
             headers.Authorization = `Bearer ${this.options.apiKey}`;
@@ -137,6 +158,9 @@ export class LLMGateway {
                     { role: 'system', content: systemPrompt },
                     { role: 'user', content: prompt },
                 ],
+                ...(generationOptions.temperature === undefined
+                    ? {}
+                    : { temperature: generationOptions.temperature }),
             };
         }
 

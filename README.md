@@ -107,6 +107,12 @@ or its output is not valid JSON. API availability, model access, pricing, and fr
 usage limits depend on each provider and account; a configured API key does not
 guarantee that a model is free.
 
+New AI agents should use `src/AI/AgentFactory.ts` with a prompt file and an Ajv
+output schema. The three agent definitions live under `src/AI/agents` for
+checkout data generation, failure RCA, and flaky-test analysis. See
+[docs/ai-agents-and-report.md](./docs/ai-agents-and-report.md) for the report
+behavior and deliberate failure demo.
+
 The checkout E2E journey uses this gateway to generate synthetic customer details,
 so it requires `LLM_PROVIDER`, `LLM_MODEL`, and the matching API key. For DeepSeek,
 set `LLM_PROVIDER=deepseek`, `LLM_MODEL=deepseek-chat`, and `DEEPSEEK_API_KEY`.
@@ -120,7 +126,7 @@ set `LLM_PROVIDER=deepseek`, `LLM_MODEL=deepseek-chat`, and `DEEPSEEK_API_KEY`.
 | `OPEN_CUSTOM_REPORT` | *(opens)* | Set to `false` to stop the report opening |
 | `CI` | *(unset)* | Headless, retries and a single worker when set |
 
-A local `.env` is git-ignored; reading it is not yet wired up in `playwright.config.ts` (the `dotenv` block is commented out).
+A local `.env` is git-ignored and loaded by `playwright.config.ts`.
 
 ## Continuous integration
 

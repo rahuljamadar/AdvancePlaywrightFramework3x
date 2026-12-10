@@ -18,12 +18,21 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawn } from 'child_process';
+import {
+    compareBuilds,
+    analyzeFlakyTests,
+    parseBuildHistory,
+    type BuildSnapshot,
+    type BuildTestResult,
+    type FlakyComparison,
+} from '../AI/agents/flakyTestAgent';
+import { analyzeFailure, type RcaVerdict } from '../AI/agents/rcaAgent';
 
-interface RcaVerdict {
-    severity: string;
-    priority: string;
-    rootCause: string;
-    fixes: string[];
+interface AiVerdictData {
+    test: string;
+    file: string;
+    verdict: RcaVerdict;
+    source: 'ai' | 'heuristic';
 }
 
 interface HealReport {
@@ -40,10 +49,11 @@ interface HealReport {
     unavailableReason?: string;
 }
 
-interface FlakyResult {
-    counts: { flaky: number; failing: number; total: number };
-    flaky: string[];
+interface FlakyResult extends FlakyComparison {
     summary?: string;
+    summarySource?: 'ai' | 'heuristic';
+    comparisonUnavailableReason?: string;
+    historySaveUnavailableReason?: string;
 }
 
 export interface StepData {
@@ -116,7 +126,7 @@ class CustomTTAReporter implements Reporter {
     // AI-generated test data captured from `ai-data` attachments (for the AI Data tab).
     private aiData: { test: string; json: string }[] = [];
     // RCA verdicts supplied through reporter attachments (AI Verdict tab).
-    private aiVerdicts: { test: string; file: string; verdict: RcaVerdict }[] = [];
+    private aiVerdicts: AiVerdictData[] = [];
     // Verified locator repairs captured from `self-heal` attachments (Self-Heal tab).
     private healReports: { test: string; report: HealReport }[] = [];
     // Flaky analysis comparing this build with the previous one (Flaky tab).
@@ -196,6 +206,115 @@ class CustomTTAReporter implements Reporter {
         }
     }
 
+    private async analyzeFlakyBuilds(): Promise<void> {
+        const testsByName = new Map<string, BuildTestResult>();
+        for (const test of this.testResults) {
+            const file = path.relative(process.cwd(), test.file).replace(/\\/g, '/');
+            const name = `${file} :: ${test.fullTitle}`;
+            testsByName.set(name, { name, status: test.status });
+        }
+
+        const current: BuildSnapshot = {
+            id: this.runId,
+            tests: Array.from(testsByName.values()),
+        };
+        this.currBuildId = current.id;
+        if (current.tests.length === 0) {
+            this.flakyResult = {
+                counts: { flaky: 0, failing: 0, total: 0, compared: 0 },
+                flaky: [],
+                comparisonUnavailableReason: 'No test results are available to compare.',
+            };
+            return;
+        }
+
+        let history: BuildSnapshot[];
+        try {
+            history = this.readBuildHistory();
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            console.error(`Flaky history could not be loaded: ${reason}`);
+            this.flakyResult = {
+                counts: {
+                    flaky: 0,
+                    failing: current.tests.filter(
+                        (test) => test.status === 'failed' || test.status === 'timedOut',
+                    ).length,
+                    total: current.tests.length,
+                    compared: 0,
+                },
+                flaky: [],
+                comparisonUnavailableReason: reason,
+            };
+            return;
+        }
+
+        const previous = history[history.length - 1];
+        if (previous) {
+            this.prevBuildId = previous.id;
+            this.flakyResult = compareBuilds(previous, current);
+            if (this.flakyResult.counts.compared > 0) {
+                await this.addFlakySummary(previous, current);
+            }
+        } else {
+            this.flakyResult = {
+                counts: {
+                    flaky: 0,
+                    failing: current.tests.filter(
+                        (test) => test.status === 'failed' || test.status === 'timedOut',
+                    ).length,
+                    total: current.tests.length,
+                    compared: 0,
+                },
+                flaky: [],
+                comparisonUnavailableReason: 'A prior report is required. Run the suite again to compare builds.',
+            };
+        }
+
+        try {
+            const reportDir = path.dirname(this.buildHistoryPath());
+            fs.mkdirSync(reportDir, { recursive: true });
+            fs.writeFileSync(
+                this.buildHistoryPath(),
+                JSON.stringify([...history, current].slice(-2), null, 2),
+            );
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            console.error(`Flaky history could not be saved: ${reason}`);
+            if (this.flakyResult) {
+                this.flakyResult.historySaveUnavailableReason = reason;
+            }
+        }
+    }
+
+    private async addFlakySummary(previous: BuildSnapshot, current: BuildSnapshot): Promise<void> {
+        if (!this.flakyResult) {
+            return;
+        }
+        const analysis = await analyzeFlakyTests(previous, current, this.flakyResult);
+        this.flakyResult.summary = analysis.summary;
+        this.flakyResult.summarySource = analysis.source;
+    }
+
+    private buildHistoryPath(): string {
+        return path.join('tta-report', 'build-history.json');
+    }
+
+    private readBuildHistory(): BuildSnapshot[] {
+        const historyPath = this.buildHistoryPath();
+        if (!fs.existsSync(historyPath)) {
+            return [];
+        }
+
+        try {
+            const content: unknown = JSON.parse(fs.readFileSync(historyPath, 'utf-8'));
+            return parseBuildHistory(content);
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new Error(`Invalid flaky history at ${historyPath}: ${reason}`);
+        }
+    }
+
     onStepEnd(test: TestCase, _result: TestResult, step: TestStep): void {
         if (step.category === 'test.step') {
             const duration = step.duration ? `(${step.duration}ms)` : '';
@@ -237,7 +356,7 @@ class CustomTTAReporter implements Reporter {
         }
     }
 
-    onTestEnd(test: TestCase, result: TestResult): void {
+    async onTestEnd(test: TestCase, result: TestResult): Promise<void> {
         this.suiteStats.total++;
 
         let status: 'passed' | 'failed' | 'skipped' | 'timedOut';
@@ -327,7 +446,7 @@ class CustomTTAReporter implements Reporter {
                 }
             }
 
-            // AI-generated test data (from generateTestData -> testInfo.attach('ai-data')).
+            // AI-generated test data captured through the `ai-data` attachment.
             if (attachment.name === 'self-heal' && attachment.contentType === 'application/json') {
                 try {
                     this.healReports.push({
@@ -413,6 +532,7 @@ class CustomTTAReporter implements Reporter {
         };
 
         this.testResults.push(testData);
+        await this.analyzeFailure(test, result);
 
         const fileName = test.location.file;
         if (!this.fileGroups.has(fileName)) {
@@ -438,6 +558,25 @@ class CustomTTAReporter implements Reporter {
         this.completedTestIds.add(test.id);
 
         this.updateReportRealTime();
+    }
+
+    private async analyzeFailure(test: TestCase, result: TestResult): Promise<void> {
+        if (result.status !== 'failed' && result.status !== 'timedOut') {
+            return;
+        }
+
+        const analysis = await analyzeFailure({
+            title: test.title,
+            file: test.location.file,
+            error: result.error?.message ?? 'No error message was provided.',
+            stack: result.error?.stack,
+        });
+        this.aiVerdicts.push({
+            test: test.title,
+            file: test.location.file,
+            verdict: analysis.verdict,
+            source: analysis.source,
+        });
     }
 
     private updateReportRealTime(): void {
@@ -472,6 +611,7 @@ class CustomTTAReporter implements Reporter {
 
     async onEnd(_result: FullResult): Promise<void> {
         this.endTime = new Date();
+        await this.analyzeFlakyBuilds();
         const duration = this.formatDuration(this.endTime.getTime() - this.startTime.getTime());
         const passRate = this.suiteStats.total > 0
             ? ((this.suiteStats.passed / this.suiteStats.total) * 100).toFixed(1)
@@ -974,39 +1114,52 @@ class CustomTTAReporter implements Reporter {
     // Flaky tab body: build-vs-build counts, highlighted flaky tests, LLM summary.
     private generateFlakyTab(): string {
         if (!this.flakyResult) {
-            return `<div class="ai-empty">🔁 Flaky analysis is not configured for this report.</div>`;
+            return `<div class="ai-empty">🔁 Flaky analysis is unavailable.</div>`;
         }
         const r = this.flakyResult;
-        const flakyList = r.flaky.length
+        const flakyList = r.comparisonUnavailableReason
+            ? `<div class="ai-empty">${this.escapeHtml(r.comparisonUnavailableReason)}</div>`
+            : r.counts.compared === 0
+                ? `<div class="ai-empty">No test cases matched between these builds.</div>`
+            : r.flaky.length
             ? r.flaky.map((t) => `<div class="flaky-item">🔁 ${this.escapeHtml(t)}</div>`).join('')
             : `<div class="ai-empty">No flaky tests — statuses were consistent across both builds.</div>`;
         const summary = r.summary
-            ? `<div class="flaky-summary"><strong>🤖 AI summary:</strong> ${this.escapeHtml(r.summary)}</div>`
+            ? `<div class="flaky-summary"><strong>${r.summarySource === 'heuristic' ? '🔎 Status summary:' : '🤖 AI summary:'}</strong> ${this.escapeHtml(r.summary)}</div>`
+            : '';
+        const comparison = this.prevBuildId
+            ? `<div class="flaky-compare">Comparing build <code>${this.escapeHtml(this.prevBuildId)}</code> → <code>${this.escapeHtml(this.currBuildId ?? '')}</code></div>`
+            : '';
+        const historyWarning = r.historySaveUnavailableReason
+            ? `<div class="ai-empty">Flaky history was not saved: ${this.escapeHtml(r.historySaveUnavailableReason)}</div>`
             : '';
         return `
         <div class="flaky-wrap">
-            <div class="flaky-compare">Comparing build <code>${this.escapeHtml(this.prevBuildId ?? '')}</code> → <code>${this.escapeHtml(this.currBuildId ?? '')}</code></div>
+            ${comparison}
             <div class="flaky-counts">
                 <div class="flaky-count flaky"><div class="fc-num">${r.counts.flaky}</div><div class="fc-label">Flaky</div></div>
                 <div class="flaky-count fail"><div class="fc-num">${r.counts.failing}</div><div class="fc-label">Failing (latest)</div></div>
                 <div class="flaky-count"><div class="fc-num">${r.counts.total}</div><div class="fc-label">Total</div></div>
+                <div class="flaky-count"><div class="fc-num">${r.counts.compared}</div><div class="fc-label">Compared</div></div>
             </div>
             <div class="flaky-list">${flakyList}</div>
             ${summary}
+            ${historyWarning}
         </div>`;
     }
 
     // AI Verdict tab body: one RCA card per failed test.
     private generateAiVerdictTab(): string {
         if (this.aiVerdicts.length === 0) {
-            return `<div class="ai-empty">⚖️ AI failure analysis is not configured for this report.</div>`;
+            return `<div class="ai-empty">⚖️ No failed tests in this report.</div>`;
         }
         return `<div class="ai-data-list">${this.aiVerdicts.map((v) => this.renderVerdictCard(v)).join('')}</div>`;
     }
 
     // Render a single RCA verdict: severity, priority, root cause, fix bullets.
-    private renderVerdictCard(v: { test: string; file: string; verdict: RcaVerdict }): string {
+    private renderVerdictCard(v: AiVerdictData): string {
         const sevClass = `sev-${v.verdict.severity.toLowerCase()}`;
+        const source = v.source === 'heuristic' ? 'Heuristic fallback' : 'AI analysis';
         const fixes = v.verdict.fixes.length
             ? v.verdict.fixes.map((f) => `<li>${this.escapeHtml(f)}</li>`).join('')
             : '<li>No fix suggestions returned.</li>';
@@ -1014,6 +1167,7 @@ class CustomTTAReporter implements Reporter {
         <div class="ai-card">
             <div class="ai-card-title">⚖️ ${this.escapeHtml(v.test)} <span class="verdict-file">${this.escapeHtml(v.file)}</span></div>
             <div class="verdict-body">
+                <div class="verdict-source">${source}</div>
                 <div class="verdict-badges">
                     <span class="verdict-badge ${sevClass}">Severity: ${this.escapeHtml(v.verdict.severity)}</span>
                     <span class="verdict-badge prio">Priority: ${this.escapeHtml(v.verdict.priority)}</span>

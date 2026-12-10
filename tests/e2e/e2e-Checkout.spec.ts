@@ -66,8 +66,8 @@ test.describe('E2E checkout', () => {
         checkoutStepOnePage,
         checkoutStepTwoPage,
         checkoutCompletePage,
-    }) => {
-        const customer = await checkoutCustomer();
+    }, testInfo) => {
+        const customer = await checkoutCustomer(undefined, testInfo);
 
         for (const product of checkoutProducts) {
             await step(`Item Detail Page - Add ${product.name} to cart`, async () => {
