@@ -33,6 +33,22 @@ async function expectIncompleteLogin(
     await expect(page).toHaveTitle(loginData.invalidUsername.expectedTitle);
     await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
     await expect(page.getByText(/^Epic sadface:/)).toHaveCount(0);
+
+    for (const [input, value] of [
+        [loginPage.usernameInput, username],
+        [loginPage.passwordInput, password],
+    ] as const) {
+        if (value) {
+            continue;
+        }
+
+        const isRequiredAndEmpty = await input.evaluate(
+            (element) => element instanceof HTMLInputElement && element.validity.valueMissing,
+        );
+        expect(isRequiredAndEmpty).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
 }
 
 test.describe('Login E2E shard - authentication flows', () => {
