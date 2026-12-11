@@ -39,14 +39,16 @@ is needed for comparison.
 deliberately expects an incorrect total. It uses a mocked gateway response for
 the checkout-data agent so the report demo does not need provider credentials.
 Run it by itself to create a custom report containing one failed test, its
-generated data, and an AI Verdict card. A real RCA is generated when the LLM
-provider is configured; otherwise the report shows a labeled heuristic verdict.
-The regular checkout journey also attaches provider-generated customer data:
+generated data, and an AI Verdict card. Playwright treats the assertion failure
+as expected, so the demo remains visible in the custom report without making
+the suite fail. A real RCA is generated when the LLM provider is configured;
+otherwise the report shows a labeled heuristic verdict. The regular checkout
+journey attaches generated customer data through the shared mocked gateway so
+the suite does not require external LLM credentials:
 
 ```powershell
 $env:OPEN_CUSTOM_REPORT = 'false'
 npx playwright test tests/e2e/e2e-checkout-failure.spec.ts
 ```
 
-The run is expected to exit with a test failure. The generated report is written
-under `tta-report/`.
+The generated report is written under `tta-report/`.

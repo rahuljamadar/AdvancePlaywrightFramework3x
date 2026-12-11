@@ -1,7 +1,7 @@
 import { expect, test } from '../../src/fixtures/page-objects.fixture';
 import loginData from '../../src/testdata/login.json';
-import { LLMGateway } from '../../src/AI/LLMGateway';
 import { checkoutCustomer } from '../../src/utils/DataGenerator';
+import { mockCheckoutCustomerGateway } from './mockCheckoutCustomerGateway';
 
 test('uses mocked AI data and deliberately fails checkout total for the report demo', async ({
     loginPage,
@@ -10,6 +10,8 @@ test('uses mocked AI data and deliberately fails checkout total for the report d
     checkoutStepOnePage,
     checkoutStepTwoPage,
 }, testInfo) => {
+    test.fail(true, 'Deliberate checkout mismatch demonstrates the AI Verdict report tab');
+
     await loginPage.goto();
     await loginPage.login(loginData.validUser.username, loginData.validUser.password);
 
@@ -17,22 +19,7 @@ test('uses mocked AI data and deliberately fails checkout total for the report d
     await inventoryPage.openCart();
     await cartPage.proceedToCheckout();
 
-    const gateway = new LLMGateway({
-        provider: 'openai',
-        model: 'report-demo',
-        apiKey: 'not-used',
-        fetch: async () => new Response(
-            JSON.stringify({
-                choices: [{
-                    message: {
-                        content: '{"firstName":"TTA","lastName":"Reporter Demo","postalCode":"560001"}',
-                    },
-                }],
-            }),
-            { status: 200 },
-        ),
-    });
-    const customer = await checkoutCustomer(gateway, testInfo);
+    const customer = await checkoutCustomer(mockCheckoutCustomerGateway(), testInfo);
     await checkoutStepOnePage.fillInformation(
         customer.firstName,
         customer.lastName,

@@ -47,8 +47,6 @@ async function expectIncompleteLogin(
         );
         expect(isRequiredAndEmpty).toBe(true);
     }
-
-    await page.keyboard.press('Escape');
 }
 
 test.describe('Login E2E shard - authentication flows', () => {

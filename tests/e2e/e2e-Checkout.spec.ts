@@ -3,6 +3,7 @@ import { test as base, expect } from '../../src/fixtures/page-objects.fixture';
 import loginData from '../../src/testdata/login.json';
 import inventoryData from '../../src/testdata/inventory.json';
 import { checkoutCustomer } from '../../src/utils/DataGenerator';
+import { mockCheckoutCustomerGateway } from './mockCheckoutCustomerGateway';
 
 type LoginFixtures = {
     validLogin: Locator;
@@ -67,7 +68,7 @@ test.describe('E2E checkout', () => {
         checkoutStepTwoPage,
         checkoutCompletePage,
     }, testInfo) => {
-        const customer = await checkoutCustomer(undefined, testInfo);
+        const customer = await checkoutCustomer(mockCheckoutCustomerGateway(), testInfo);
 
         for (const product of checkoutProducts) {
             await step(`Item Detail Page - Add ${product.name} to cart`, async () => {
