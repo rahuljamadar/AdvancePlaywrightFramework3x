@@ -5,6 +5,7 @@ import {
     flakyTestAgent,
     parseBuildHistory,
 } from '../../src/AI/agents/flakyTestAgent';
+import { isLocatorFailure, selfHealAgent } from '../../src/AI/agents/selfHealAgent';
 import { LLMGateway } from '../../src/AI/LLMGateway';
 import { checkoutCustomer } from '../../src/utils/DataGenerator';
 
@@ -121,6 +122,49 @@ test('validates the flaky test analyzer summary schema', async () => {
         CURRENT_BUILD: '{"status":"passed"}',
         STATUS_COMPARISON: '{"flaky":1}',
     }, gatewayReturning(JSON.stringify(summary)))).resolves.toEqual(summary);
+});
+
+test('validates self-heal locator suggestions and includes page evidence in the prompt', async () => {
+    const suggestion = {
+        suggestions: [{
+            selector: '[data-test="total-label"]',
+            strategy: 'data-test',
+            reasoning: 'The snapshot identifies the checkout total using this attribute.',
+        }],
+    };
+    let requestBody = '';
+    const gateway = gatewayReturning(
+        JSON.stringify(suggestion),
+        200,
+        (init) => {
+            requestBody = String(init?.body);
+        },
+    );
+
+    await expect(selfHealAgent.run({
+        FAILED_SELECTOR: '[data-test="checkout-total"]',
+        INTENT: 'Read the checkout total.',
+        FAILURE: 'No element matched the locator.',
+        PAGE_SNAPSHOT: '<div data-test="total-label">Total: $10.79</div>',
+    }, gateway)).resolves.toEqual(suggestion);
+
+    const request = JSON.parse(requestBody) as {
+        messages: { role: string; content: string }[];
+    };
+    expect(request.messages[1].content).toContain('PAGE_SNAPSHOT:\n<div data-test="total-label">');
+    expect(request.messages[1].content).toContain('FAILED_SELECTOR:\n[data-test="checkout-total"]');
+});
+
+test('only treats unresolved or ambiguous targets as locator failures', () => {
+    expect(isLocatorFailure({
+        message: "Error: expect(locator).toBeVisible() failed\nLocator: getByTestId('missing')\nError: element(s) not found",
+    })).toBe(true);
+    expect(isLocatorFailure({
+        message: "strict mode violation: locator('button') resolved to 2 elements",
+    })).toBe(true);
+    expect(isLocatorFailure({
+        message: "Error: expect(locator).toHaveText() failed\nLocator: getByTestId('total')\nExpected: $10.00\nReceived: $9.99",
+    })).toBe(false);
 });
 
 test('rejects generated checkout data that violates the agent schema', async () => {

@@ -2,8 +2,9 @@
 
 The framework uses the provider-agnostic `LLMGateway` for JSON generation and
 `createAgent` to pair a prompt filename with a system instruction, temperature,
-and Ajv output schema. The three singleton agents live under `src/AI/agents`:
-`dataGenerationAgent.ts`, `rcaAgent.ts`, and `flakyTestAgent.ts`.
+and Ajv output schema. The agents live under `src/AI/agents`:
+`dataGenerationAgent.ts`, `rcaAgent.ts`, `flakyTestAgent.ts`, and
+`selfHealAgent.ts`.
 
 ## Data generation agent
 
@@ -32,6 +33,18 @@ comparison and counts even without an LLM; when configured, the flaky agent
 also adds an evidence-based summary. If the provider is unavailable, the agent
 shows a labeled deterministic summary. The first run explains that another run
 is needed for comparison.
+
+## Locator self-healer
+
+The page-object test fixture detects locator-related failures, captures a
+screenshot and a sanitized page-structure snapshot, and passes the failure and
+snapshot to `selfHealAgent`. Candidate CSS locators are checked against the
+live page before they are attached for the custom report's **Self-Heal** tab.
+Suggestions are report-only; the test code is never rewritten. The prompt is
+`src/AI/prompts/self-heal-locator.md`.
+
+`tests/e2e/e2e-checkout-self-heal.spec.ts` demonstrates this flow with a mocked
+gateway, so it does not send page data to an external provider.
 
 ## Demonstration test
 
