@@ -66,9 +66,18 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: '**/web-mobile/**/*.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1920, height: 1080 },
+      },
+    },
+    {
+      name: 'mobile-chromium',
+      testMatch: '**/web-mobile/**/*.spec.ts',
+      use: {
+        ...devices['iPhone 13'],
+        browserName: 'chromium',
       },
     },
   ],

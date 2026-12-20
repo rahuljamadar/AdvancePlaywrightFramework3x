@@ -1,4 +1,5 @@
 import { type Page, type Locator } from '@playwright/test';
+import { ttaCartUrl } from './TTACartRoutes';
 
 export class CartPage {
     readonly page: Page;
@@ -26,7 +27,7 @@ export class CartPage {
     }
 
     async goto(): Promise<void> {
-        await this.page.goto('https://app.thetestingacademy.com/playwright/ttacart/cart');
+        await this.page.goto(ttaCartUrl('cart'));
     }
 
     async getItemNames(): Promise<string[]> {
@@ -46,6 +47,10 @@ export class CartPage {
 
     async removeItem(productSlug: string): Promise<void> {
         await this.page.getByTestId(`remove-${productSlug}`).click();
+    }
+
+    async tapRemoveItem(productSlug: string): Promise<void> {
+        await this.page.getByTestId(`remove-${productSlug}`).tap({ force: true });
     }
 
     async continueShopping(): Promise<void> {

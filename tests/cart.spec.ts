@@ -4,6 +4,7 @@ import cartData from '../src/testdata/cart.json';
 import { LoginPage } from '../src/pages/LoginPage';
 import { InventoryPage } from '../src/pages/InventoryPage';
 import { CartPage } from '../src/pages/CartPage';
+import { ttaCartUrl } from '../src/pages/TTACartRoutes';
 
 const { username, password } = loginData.validUser;
 
@@ -27,7 +28,7 @@ test.describe('Cart scenarios from test data', () => {
             await step('Login with valid credentials', async () => {
                 await loginPage.goto();
                 await loginPage.login(username, password);
-                await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+                await expect(page).toHaveURL(ttaCartUrl('inventory'));
             });
 
             await step('Add the scenario products to the cart', async () => {
@@ -38,7 +39,7 @@ test.describe('Cart scenarios from test data', () => {
 
             await step('Open the cart page', async () => {
                 await inventoryPage.openCart();
-                await expect(page).toHaveURL(new RegExp(`${cartPageInfo.url}$`));
+                await expect(page).toHaveURL(ttaCartUrl('cart'));
                 await expect(page).toHaveTitle(cartPageInfo.title);
                 await expect(cartPage.cartTitle).toHaveText(cartPageInfo.heading);
             });
@@ -77,7 +78,7 @@ test.describe('Cart actions', () => {
             const loginPage = new LoginPage(page);
             await loginPage.goto();
             await loginPage.login(username, password);
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+            await expect(page).toHaveURL(ttaCartUrl('inventory'));
         });
     });
 
@@ -88,12 +89,12 @@ test.describe('Cart actions', () => {
         await step('Add a product and open the cart', async () => {
             await inventoryPage.addToCart('tta-bike-light');
             await inventoryPage.openCart();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
         });
 
         await step('Continue shopping', async () => {
             await cartPage.continueShopping();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+            await expect(page).toHaveURL(ttaCartUrl('inventory'));
         });
     });
 
@@ -104,12 +105,12 @@ test.describe('Cart actions', () => {
         await step('Add a product and open the cart', async () => {
             await inventoryPage.addToCart('tta-bike-light');
             await inventoryPage.openCart();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
         });
 
         await step('Proceed to checkout', async () => {
             await cartPage.proceedToCheckout();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-one$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutStepOne'));
             await expect(page.getByTestId('title')).toHaveText('Checkout: Your Information');
         });
     });
@@ -124,7 +125,7 @@ test.describe('Cart access control', () => {
         });
 
         await step('Verify the login page is shown', async () => {
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+            await expect(page).toHaveURL(ttaCartUrl('login'));
             await expect(page).toHaveTitle('TTACart - Login');
         });
     });

@@ -4,6 +4,7 @@ import loginData from '../../src/testdata/login.json';
 import inventoryData from '../../src/testdata/inventory.json';
 import { checkoutCustomer } from '../../src/utils/DataGenerator';
 import { mockCheckoutCustomerGateway } from './mockCheckoutCustomerGateway';
+import { ttaCartUrl } from '../../src/pages/TTACartRoutes';
 
 type LoginFixtures = {
     validLogin: Locator;
@@ -16,7 +17,7 @@ const test = base.extend<LoginFixtures>({
         await step('Login Page - Submit valid credentials', async () => {
             await loginPage.goto();
             await loginPage.login(loginData.validUser.username, loginData.validUser.password);
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+            await expect(page).toHaveURL(ttaCartUrl('inventory'));
             await expect(page).toHaveTitle(loginData.validUser.expectedTitle);
         });
 
@@ -33,7 +34,7 @@ const test = base.extend<LoginFixtures>({
             await loginPage.goto();
             await loginPage.login(scenario.username, scenario.password);
             await expect(page).toHaveTitle(scenario.expectedTitle);
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+            await expect(page).toHaveURL(ttaCartUrl('login'));
             await expect(errorMessage).toBeVisible();
         });
 
@@ -87,7 +88,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Open the Cart Page', async () => {
             await inventoryPage.openCart();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
         });
 
         await step('Cart Page - Verify selected products', async () => {
@@ -97,7 +98,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Open the Checkout Information Page', async () => {
             await cartPage.proceedToCheckout();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-one$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutStepOne'));
         });
 
         await step('Checkout Information Page - Fill shipping information', async () => {
@@ -111,7 +112,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Submit shipping information and open the Checkout Overview Page', async () => {
             await checkoutStepOnePage.continueToOverview();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-two$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutStepTwo'));
         });
 
         await step('Checkout Overview Page - Verify order details and totals', async () => {
@@ -125,7 +126,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Finish the order and open the completion page', async () => {
             await checkoutStepTwoPage.finish();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-complete$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutComplete'));
         });
 
         await step('Checkout Complete Page - Confirm the order', async () => {
@@ -134,7 +135,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Return to the Inventory Page', async () => {
             await checkoutCompletePage.backHome();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+            await expect(page).toHaveURL(ttaCartUrl('inventory'));
         });
 
         await step('Inventory Page - Verify the cart is empty', async () => {
@@ -156,7 +157,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Open the Cart Page', async () => {
             await inventoryPage.openCart();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
         });
 
         await step('Cart Page - Verify the selected product', async () => {
@@ -165,7 +166,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Open the Checkout Information Page', async () => {
             await cartPage.proceedToCheckout();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-one$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutStepOne'));
         });
 
         await step('Checkout Information Page - Validate the first name', async () => {
@@ -201,7 +202,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Open the Cart Page', async () => {
             await inventoryPage.openCart();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
         });
 
         await step('Cart Page - Verify the selected product', async () => {
@@ -210,7 +211,7 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Open the Checkout Information Page', async () => {
             await cartPage.proceedToCheckout();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-one$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutStepOne'));
         });
 
         await step('Checkout Information Page - Fill shipping details', async () => {
@@ -219,12 +220,12 @@ test.describe('E2E checkout', () => {
 
         await step('Navigation - Submit shipping details and open the Checkout Overview Page', async () => {
             await checkoutStepOnePage.continueToOverview();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-two$/);
+            await expect(page).toHaveURL(ttaCartUrl('checkoutStepTwo'));
         });
 
         await step('Navigation - Cancel the overview and return to the Cart Page', async () => {
             await checkoutStepTwoPage.cancel();
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
         });
 
         await step('Cart Page - Verify the product remains in the cart', async () => {

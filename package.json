@@ -5,6 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "test:chromium": "playwright test --project=chromium",
+    "test:mobile": "playwright test --project=mobile-chromium",
     "lint": "eslint ."
   },
   "keywords": [],

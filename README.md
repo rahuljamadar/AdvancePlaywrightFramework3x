@@ -30,9 +30,11 @@ npx playwright install --with-deps
 ```bash
 npm test                 # all configured projects
 npm run test:chromium    # chromium only
+npm run test:mobile      # mobile-chromium only
 
 npx playwright test tests/cart.spec.ts       # one spec file
 npx playwright test -g "sorts the products"  # one test by title
+npx playwright test tests/web-mobile/mobile.spec.ts --project=mobile-chromium
 ```
 
 Browsers run **headed** locally and **headless** when `CI` is set. Only the `chromium` project is enabled — `firefox` and `webkit` are commented out in `playwright.config.ts`.
@@ -49,6 +51,8 @@ tests/
   login.spec.ts       4 scenarios (data-driven)
   inventory.spec.ts   7 tests
   cart.spec.ts        8 tests (data-driven)
+  web-mobile/
+    mobile.spec.ts    mobile login and cart workflows
 ```
 
 ## Conventions

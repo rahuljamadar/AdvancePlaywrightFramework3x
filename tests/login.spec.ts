@@ -1,6 +1,7 @@
 import { test, expect } from '../src/fixtures/step-screenshot.fixture';
 import loginData from '../src/testdata/login.json';
 import { LoginPage } from '../src/pages/LoginPage';
+import { ttaCartUrl } from '../src/pages/TTACartRoutes';
 
 test.describe('Login scenarios from test data', () => {
     for (const [scenarioName, scenario] of Object.entries(loginData)) {
@@ -17,9 +18,9 @@ test.describe('Login scenarios from test data', () => {
                 await expect(page).toHaveTitle(scenario.expectedTitle);
 
                 if (scenario.expectedPage === 'inventory') {
-                    await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+                    await expect(page).toHaveURL(ttaCartUrl('inventory'));
                 } else {
-                    await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+                    await expect(page).toHaveURL(ttaCartUrl('login'));
                 }
 
                 if (scenario.expectedMessage) {

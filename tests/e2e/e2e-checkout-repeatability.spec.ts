@@ -21,13 +21,13 @@ test.describe('Checkout repeatability', () => {
 
         await checkoutStepOnePage.fillInformation('Repeat', 'Tester', '560001');
         await checkoutStepOnePage.continueToOverview();
-        await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-two$/);
+        await expect(page).toHaveURL(ttaCartUrl('checkoutStepTwo'));
         await expect(checkoutStepTwoPage.subtotal).toHaveText('Item total: $9.99');
         await expect(checkoutStepTwoPage.tax).toHaveText('Tax: $0.80');
         await expect(checkoutStepTwoPage.total).toHaveText('Total: $10.79');
 
         await checkoutStepTwoPage.finish();
-        await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-complete$/);
+        await expect(page).toHaveURL(ttaCartUrl('checkoutComplete'));
         await expect(checkoutCompletePage.completeHeader).toHaveText('Thank you for your order!');
     });
 
@@ -40,12 +40,13 @@ test.describe('Checkout repeatability', () => {
         await inventoryPage.addToCart('tta-bike-light');
         await inventoryPage.openCart();
         await cartPage.proceedToCheckout();
-        await expect(page).toHaveURL(/\/playwright\/ttacart\/checkout-step-one$/);
+        await expect(page).toHaveURL(ttaCartUrl('checkoutStepOne'));
 
         await checkoutStepOnePage.cancel();
 
-        await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+        await expect(page).toHaveURL(ttaCartUrl('cart'));
         await expect.poll(() => cartPage.getItemNames()).toEqual(['TTA Bike Light']);
         await expect(inventoryPage.cartBadge).toHaveText('1');
     });
 });
+import { ttaCartUrl } from '../../src/pages/TTACartRoutes';

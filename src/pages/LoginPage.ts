@@ -1,4 +1,5 @@
 import { type Page, type Locator } from '@playwright/test';
+import { ttaCartUrl } from './TTACartRoutes';
 
 export class LoginPage {
     readonly page: Page;
@@ -14,7 +15,7 @@ export class LoginPage {
     }
 
     async goto(): Promise<void> {
-        await this.page.goto('https://app.thetestingacademy.com/playwright/ttacart/');
+        await this.page.goto(ttaCartUrl('login'));
     }
 
     async login(username: string, password: string): Promise<void> {

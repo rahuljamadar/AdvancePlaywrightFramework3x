@@ -18,7 +18,7 @@ async function expectRejectedLogin(
     await loginPage.goto();
     await loginPage.login(username, password);
     await expect(page).toHaveTitle(loginData.invalidUsername.expectedTitle);
-    await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+    await expect(page).toHaveURL(ttaCartUrl('login'));
     await expect(page.getByText(invalidLoginMessage, { exact: true })).toBeVisible();
 }
 
@@ -31,7 +31,7 @@ async function expectIncompleteLogin(
     await loginPage.goto();
     await loginPage.login(username, password);
     await expect(page).toHaveTitle(loginData.invalidUsername.expectedTitle);
-    await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+    await expect(page).toHaveURL(ttaCartUrl('login'));
     await expect(page.getByText(/^Epic sadface:/)).toHaveCount(0);
 
     for (const [input, value] of [
@@ -54,7 +54,7 @@ test.describe('Login E2E shard - authentication flows', () => {
         await loginPage.goto();
 
         await expect(page).toHaveTitle(loginData.invalidUsername.expectedTitle);
-        await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+        await expect(page).toHaveURL(ttaCartUrl('login'));
     });
 
     test('02 - displays the username field', async ({ loginPage }) => {
@@ -130,6 +130,7 @@ test.describe('Login E2E shard - authentication flows', () => {
         await loginPage.login(loginData.validUser.username, loginData.validUser.password);
 
         await expect(page).toHaveTitle(loginData.validUser.expectedTitle);
-        await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+        await expect(page).toHaveURL(ttaCartUrl('inventory'));
     });
 });
+import { ttaCartUrl } from '../../src/pages/TTACartRoutes';

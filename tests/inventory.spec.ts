@@ -3,6 +3,7 @@ import loginData from '../src/testdata/login.json';
 import inventoryData from '../src/testdata/inventory.json';
 import { LoginPage } from '../src/pages/LoginPage';
 import { InventoryPage } from '../src/pages/InventoryPage';
+import { ttaCartUrl } from '../src/pages/TTACartRoutes';
 
 const { username, password } = loginData.validUser;
 const products = inventoryData.products;
@@ -18,7 +19,7 @@ test.describe('Inventory scenarios', () => {
             const loginPage = new LoginPage(page);
             await loginPage.goto();
             await loginPage.login(username, password);
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/inventory$/);
+            await expect(page).toHaveURL(ttaCartUrl('inventory'));
         });
 
         inventoryPage = new InventoryPage(page);
@@ -101,7 +102,7 @@ test.describe('Inventory scenarios', () => {
         });
 
         await step('Verify the cart page', async () => {
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/cart$/);
+            await expect(page).toHaveURL(ttaCartUrl('cart'));
             await expect(page).toHaveTitle(inventoryData.cartPageTitle);
         });
     });
@@ -113,7 +114,7 @@ test.describe('Inventory scenarios', () => {
         });
 
         await step('Verify the user is returned to the login page', async () => {
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+            await expect(page).toHaveURL(ttaCartUrl('login'));
             await expect(page.getByRole('textbox', { name: 'Username' })).toBeVisible();
         });
     });
@@ -128,7 +129,7 @@ test.describe('Inventory access control', () => {
         });
 
         await step('Verify the login page is shown', async () => {
-            await expect(page).toHaveURL(/\/playwright\/ttacart\/$/);
+            await expect(page).toHaveURL(ttaCartUrl('login'));
             await expect(page).toHaveTitle('TTACart - Login');
         });
     });

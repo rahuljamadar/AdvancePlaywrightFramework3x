@@ -1,5 +1,6 @@
 import { type Locator, type Page } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { ttaCartUrl } from './TTACartRoutes';
 
 export class ItemDetailPage extends BasePage {
     readonly detailContainer: Locator;
@@ -24,7 +25,7 @@ export class ItemDetailPage extends BasePage {
     }
 
     async goto(productId: string): Promise<void> {
-        await this.page.goto(this.url(`/inventory-item?id=${productId}`));
+        await this.page.goto(ttaCartUrl('itemDetail', productId));
     }
 
     async name(): Promise<string> {

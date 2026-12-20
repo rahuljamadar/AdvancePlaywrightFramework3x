@@ -1,8 +1,9 @@
 import { type Locator, type Page } from '@playwright/test';
 import { createLogger, type Logger } from '../utils/logger';
 import { UtilElementLocator } from '../utils/UtilElementLocator';
+import { TTA_CART_BASE_URL } from './TTACartRoutes';
 
-export const BASE_URL = 'https://app.thetestingacademy.com/playwright/ttacart';
+export const BASE_URL = TTA_CART_BASE_URL;
 
 export class BasePage {
     readonly page: Page;
